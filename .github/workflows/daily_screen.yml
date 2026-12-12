@@ -12,6 +12,7 @@ permissions:
 jobs:
   screen:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,7 +23,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install --quiet baostock pandas numpy
+        run: pip install --quiet requests baostock pandas numpy xlrd
 
       - name: Run HS300 screening script
         run: python scripts/screen_stocks.py
