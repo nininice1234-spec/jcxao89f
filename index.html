@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#F6F5F0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>稳健观察</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<style>
+  :root {
+    --bg: #F6F5F0;
+    --card: #FFFFFF;
+    --accent: #4F7A6B;
+    --accent-soft: #EDF3F0;
+    --warm-tag-bg: #F6F1E7;
+    --warm-tag-text: #8C6D46;
+    --text-main: #2C302E;
+    --text-sub: #8A8F8C;
+    --text-muted: #A6ABA8;
+    --line: #ECEAE3;
+    --pill-bg: #FFFFFF;
+    --pill-active-bg: #4F7A6B;
+    --pill-active-text: #FFFFFF;
+    --card-top-bar: #9BB8AC;
+    --shadow: 0 2px 10px rgba(44, 48, 46, 0.04);
+    --up: #B85D54;
+    --down: #4F7A6B;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text-main);
+    min-height: 100vh;
+    padding-bottom: 40px;
+    font-weight: 400;
+  }
+
+  .container {
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  /* 密码锁遮罩 */
+  .lock-screen {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .lock-screen.hidden { display: none; }
+  .lock-title {
+    font-size: 19px;
+    font-weight: 400;
+    color: var(--accent);
+    margin-bottom: 24px;
+    letter-spacing: 1px;
+  }
+  .pin-dots {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 14px;
+  }
+  .pin-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent);
+    transition: background 0.15s;
+  }
+  .pin-dot.filled { background: var(--accent); }
+  .lock-err {
+    height: 18px;
+    font-size: 12px;
+    color: var(--text-sub);
+    margin-bottom: 20px;
+  }
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 68px);
+    gap: 14px 20px;
+  }
+  .key-btn {
+    width: 68px;
+    height: 56px;
+    border-radius: 16px;
+    border: none;
+    background: var(--card);
+    color: var(--text-main);
+    font-size: 20px;
+    font-weight: 400;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .key-btn:active { background: var(--accent-soft); }
+  .key-btn.empty { background: transparent; box-shadow: none; cursor: default; }
+  .key-btn.del { font-size: 14px; color: var(--text-sub); }
+
+  /* 顶部标题区 */
+  .app-header {
+    padding: 20px 18px 12px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .app-title {
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--accent);
+    letter-spacing: 0.5px;
+  }
+  .update-time {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  /* 顶部悬浮纯白胶囊导航栏 */
+  .nav-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(246, 245, 240, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 6px 16px 12px;
+  }
+  .nav-pills {
+    background: var(--pill-bg);
+    border-radius: 999px;
+    padding: 4px;
+    display: flex;
+    gap: 4px;
+    box-shadow: var(--shadow);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-pills::-webkit-scrollbar { display: none; }
+  .nav-pill {
+    flex: 1;
+    min-width: 82px;
+    text-align: center;
+    padding: 7px 10px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-sub);
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.18s, color 0.18s;
+  }
+  .nav-pill.active {
+    background: var(--pill-active-bg);
+    color: var(--pill-active-text);
+  }
+
+  .main-body { padding: 2px 16px 24px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    border-top: 3px solid var(--card-top-bar);
+    margin-bottom: 14px;
+  }
+
+  /* 超薄紧凑股票条目 */
+  .stock-row { border-bottom: 1px solid var(--line); }
+  .stock-row:last-child { border-bottom: none; }
+
+  .stock-main {
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .stock-main:active { background: #FAF9F6; }
+
+  .row-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .stock-left {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .stock-name { font-size: 15px; font-weight: 400; color: var(--text-main); }
+  .stock-meta { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+  .stock-price { font-size: 15px; font-weight: 400; color: var(--text-main); white-space: nowrap; }
+
+  .row-mid {
+    margin-top: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .status-badge {
+    font-size: 11px;
+    font-weight: 400;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: inline-block;
+  }
+  .status-badge.soft { background: var(--warm-tag-bg); color: var(--warm-tag-text); }
+  .status-badge.muted { background: #F2F2EF; color: var(--text-sub); }
+  .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .mini-btn {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-sub);
+    border: 1px solid var(--line);
+    background: transparent;
+    padding: 2px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .mini-btn:active { background: var(--accent-soft); color: var(--accent); }
+
+  /* 极简小巧布林标尺线段（左=上轨，中=中线，右=下轨） */
+  .boll-line-wrap {
+    margin-top: 7px;
+  }
+  .boll-line-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .boll-ruler {
+    position: relative;
+    width: 96px;
+    height: 12px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+  }
+  .boll-track {
+    width: 100%;
+    height: 1.5px;
+    background: #DCD9D0;
+    border-radius: 1px;
+    position: relative;
+  }
+  .boll-tick {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1px;
+    height: 5px;
+    background: #BEB9AE;
+  }
+  .boll-tick.t-left { left: 0; }
+  .boll-tick.t-mid { left: 50%; height: 7px; background: #A9A499; }
+  .boll-tick.t-right { right: 0; }
+  .boll-dot {
+    position: absolute;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 1.5px solid #FFFFFF;
+    box-shadow: 0 0 0 0.8px rgba(44, 48, 46, 0.12);
+  }
+  .boll-dot.is-low { background: var(--accent); }
+  .boll-dot.is-high { background: #B08257; }
+
+  .boll-zone-text {
+    font-size: 11px;
+    color: var(--text-sub);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .boll-nums {
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .expand-hint {
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  /* 展开的K线图 + 体检明细抽屉 */
+  .stock-drawer {
+    display: none;
+    background: #FAF9F6;
+    border-top: 1px solid var(--line);
+    padding: 10px 14px 10px;
+  }
+  .stock-drawer.open { display: block; }
+
+  .chart-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    gap: 6px;
+  }
+  .range-group {
+    display: flex;
+    gap: 4px;
+  }
+  .range-btn {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-sub);
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px 9px;
+    cursor: pointer;
+  }
+  .range-btn.active {
+    background: var(--accent);
+    color: #FFFFFF;
+    border-color: var(--accent);
+  }
+  .zoom-group {
+    display: flex;
+    gap: 4px;
+  }
+  .zoom-btn {
+    width: 24px;
+    height: 22px;
+    font-size: 13px;
+    line-height: 20px;
+    text-align: center;
+    color: var(--text-sub);
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .zoom-btn:active { background: var(--accent-soft); color: var(--accent); }
+
+  .chart-readout {
+    font-size: 10.5px;
+    color: var(--text-sub);
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    line-height: 1.4;
+  }
+
+  .chart-svg-box {
+    width: 100%;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 6px 4px 4px;
+    overflow: hidden;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .chart-svg-box svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .check-list { margin-top: 8px; }
+  .check-item {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .check-item:last-child { border-bottom: none; }
+  .check-title { font-size: 11px; color: var(--text-main); flex-shrink: 0; width: 62px; }
+  .check-text { font-size: 11px; color: var(--text-sub); flex: 1; line-height: 1.45; }
+  .check-mark { font-size: 11px; flex-shrink: 0; color: var(--accent); }
+  .check-mark.fail { color: var(--text-muted); }
+
+  .empty-box {
+    padding: 28px 18px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-sub);
+    line-height: 1.7;
+  }
+
+  /* 持仓表单与工具条 */
+  .toolbar-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 0 2px;
+  }
+  .toolbar-summary { font-size: 12px; color: var(--text-sub); }
+  .pill-btn {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--accent);
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+  }
+  .pill-btn.primary { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+
+  .form-card { padding: 14px; }
+  .form-card.hidden { display: none; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .field-label { display: block; font-size: 11px; color: var(--text-sub); margin-bottom: 4px; }
+  .clean-input {
+    width: 100%;
+    height: 36px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0 10px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-main);
+    background: #FCFBF9;
+    outline: none;
+  }
+  .clean-input:focus { border-color: var(--accent); background: #FFFFFF; }
+  .form-footer { margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px; }
+
+  .pnl-up { color: var(--up); }
+  .pnl-down { color: var(--down); }
+
+  .row-desc {
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--text-sub);
+    font-weight: 400;
+    line-height: 1.45;
+  }
+
+  .backup-bar { display: flex; justify-content: center; gap: 16px; margin-top: 6px; }
+  .text-link-btn { background: none; border: none; font-size: 12px; color: var(--text-muted); cursor: pointer; padding: 4px 6px; }
+
+  .search-card { padding: 12px 14px; }
+  .search-list { margin-top: 8px; border-top: 1px solid var(--line); }
+  .search-item {
+    padding: 9px 2px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .search-item:last-child { border-bottom: none; }
+
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(44, 48, 46, 0.88);
+    color: #FFFFFF;
+    font-size: 12px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 200;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+  <!-- 4位数字小密码锁 -->
+  <div id="lockScreen" class="lock-screen hidden">
+    <div class="lock-title">稳健观察</div>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+    </div>
+    <div class="lock-err" id="lockErr"></div>
+    <div class="keypad">
+      <button class="key-btn" onclick="pressKey('1')">1</button>
+      <button class="key-btn" onclick="pressKey('2')">2</button>
+      <button class="key-btn" onclick="pressKey('3')">3</button>
+      <button class="key-btn" onclick="pressKey('4')">4</button>
+      <button class="key-btn" onclick="pressKey('5')">5</button>
+      <button class="key-btn" onclick="pressKey('6')">6</button>
+      <button class="key-btn" onclick="pressKey('7')">7</button>
+      <button class="key-btn" onclick="pressKey('8')">8</button>
+      <button class="key-btn" onclick="pressKey('9')">9</button>
+      <button class="key-btn empty" disabled></button>
+      <button class="key-btn" onclick="pressKey('0')">0</button>
+      <button class="key-btn del" onclick="delKey()">删</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <header class="app-header">
+      <div class="app-title">稳健观察</div>
+      <div class="update-time" id="updateTime"></div>
+    </header>
+
+    <div class="nav-wrap">
+      <div class="nav-pills">
+        <div class="nav-pill active" onclick="switchTab('picks', this)">今日精选</div>
+        <div class="nav-pill" onclick="switchTab('holdings', this)">我的持仓</div>
+        <div class="nav-pill" onclick="switchTab('check', this)">300 体检</div>
+      </div>
+    </div>
+
+    <main class="main-body">
+      <section id="tab-picks" class="tab-panel active">
+        <div class="card" id="picksContainer">
+          <div class="empty-box">正在加载最新数据</div>
+        </div>
+      </section>
+
+      <section id="tab-holdings" class="tab-panel">
+        <div class="toolbar-row">
+          <div class="toolbar-summary" id="holdingSummary"></div>
+          <button class="pill-btn" onclick="toggleAddForm()">记一笔</button>
+        </div>
+
+        <div class="card form-card hidden" id="addFormCard">
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="inpCode">股票代码</label>
+              <input class="clean-input" id="inpCode" type="text" inputmode="numeric" maxlength="6">
+            </div>
+            <div>
+              <label class="field-label" for="inpCost">买入价</label>
+              <input class="clean-input" id="inpCost" type="number" step="0.01" inputmode="decimal">
+            </div>
+            <div>
+              <label class="field-label" for="inpShares">股数</label>
+              <input class="clean-input" id="inpShares" type="number" step="100" inputmode="numeric">
+            </div>
+          </div>
+          <div class="form-footer">
+            <button class="mini-btn" onclick="toggleAddForm(false)">取消</button>
+            <button class="pill-btn primary" onclick="saveHolding()">保存</button>
+          </div>
+        </div>
+
+        <div class="card" id="holdingsContainer"></div>
+
+        <div class="backup-bar">
+          <button class="text-link-btn" onclick="exportHoldings()">导出备份</button>
+          <button class="text-link-btn" onclick="document.getElementById('importFile').click()">导入备份</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importHoldings(event)">
+        </div>
+      </section>
+
+      <section id="tab-check" class="tab-panel">
+        <div class="card search-card">
+          <label class="field-label" for="searchInput">输入沪深300代码或名字</label>
+          <input class="clean-input" id="searchInput" type="text" oninput="onSearchInput()">
+          <div id="searchMatches" class="search-list" style="display:none"></div>
+        </div>
+        <div id="checkResult"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const PASSCODE = '6742';
+const LOCK_KEY = 'wjgc_unlocked_v2';
+const HOLDINGS_KEY = 'wjgc_holdings_v1';
+
+let stockData = null;
+let pinBuffer = '';
+const chartStates = {}; // 保存每个图表容器当前的周期和缩放条数
+
+/* ====== 本地预览演示数据生成器（支持近3月/近1年/近3年） ====== */
+function makeDemoSeries(endPrice, count, stepDays, mode) {
+  const raw = [];
+  let p = endPrice * (mode === 'weak' ? 1.18 : 0.78);
+  for (let i = 0; i < count + 20; i++) {
+    let drift = mode === 'weak' ? -0.0008 : 0.0014;
+    if (i > count + 2 && (mode === 'warmup' || mode === 'calm')) {
+      drift = i > count + 16 && mode === 'warmup' ? 0.0025 : -0.0035;
+    }
+    const wave = Math.sin(i * 0.25) * 0.012 + Math.cos(i * 0.6) * 0.006;
+    p = p * (1 + drift + wave);
+    raw.push(p);
+  }
+  const scale = endPrice / raw[raw.length - 1];
+  const scaled = raw.map(v => v * scale);
+
+  const now = new Date();
+  const out = [];
+  for (let i = 19; i < scaled.length; i++) {
+    const win = scaled.slice(i - 19, i + 1);
+    const mean = win.reduce((a, b) => a + b, 0) / 20;
+    const std = Math.sqrt(win.reduce((a, b) => a + (b - mean) * (b - mean), 0) / 20);
+    const c = scaled[i];
+    const o = scaled[i - 1] + (c - scaled[i - 1]) * 0.2;
+    const hi = Math.max(o, c) * (1 + 0.008 + (i % 3) * 0.003);
+    const lo = Math.min(o, c) * (1 - 0.008 - (i % 2) * 0.003);
+    let vol = 110000 + (i % 9) * 16000;
+    if (mode === 'warmup' && i >= scaled.length - 2) vol = 210000;
+    if (mode === 'calm' && i >= scaled.length - 5) vol = 72000;
+
+    const dt = new Date(now.getTime() - (scaled.length - 1 - i) * stepDays * 86400000);
+    const yy = String(dt.getFullYear()).slice(2);
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    out.push([
+      `${yy}-${mm}-${dd}`,
+      +o.toFixed(2), +hi.toFixed(2), +lo.toFixed(2), +c.toFixed(2),
+      +(mean + 2 * std).toFixed(2), +mean.toFixed(2), +(mean - 2 * std).toFixed(2),
+      Math.round(vol)
+    ]);
+  }
+  return out;
+}
+
+function buildFallbackDemo() {
+  const mk = (code, name, ind, price, signal, label, summary, mode, qualified, posRight, zone, checks) => {
+    const chart_d = makeDemoSeries(price, 240, 1.4, mode);
+    const chart_w = makeDemoSeries(price, 150, 7, mode);
+    const last = chart_d[chart_d.length - 1];
+    return {
+      code, name, industry: ind, price, lot_cost: Math.round(price * 100),
+      qualified, signal, signal_label: label, summary,
+      verdict: qualified ? label : summary,
+      near_ceiling: posRight <= 0.15,
+      boll: { upper: last[5], mid: last[6], lower: last[7], pos: posRight, zone_text: zone },
+      checks, chart_d, chart_w
+    };
+  };
+
+  const s1 = mk('601009', '南京银行', '银行', 10.42, 'warmup', '大概率回暖了',
+    '布林线平稳 · 跌势停了，买的人变多', 'warmup', true, 0.86, '下半区 · 很靠近下轨', [
+      { title: '长期方向', pass: true, text: '近两三年整体慢慢往上走，目前在回调中' },
+      { title: '近期稳当度', pass: true, text: '布林线宽度平稳，没有急跌张口' },
+      { title: '布林位置', pass: true, text: '下半区 · 很靠近下轨' },
+      { title: '买卖力道', pass: true, text: '近几天走平，下轨托住，买的人开始变多' }
+    ]);
+  const s2 = mk('002415', '海康威视', '电子', 32.60, 'warmup', '大概率回暖了',
+    '布林线平稳 · 跌势停了，买的人变多', 'warmup', true, 0.74, '下半区 · 偏低位置', [
+      { title: '长期方向', pass: true, text: '近两三年整体慢慢往上走，目前在回调中' },
+      { title: '近期稳当度', pass: true, text: '布林线宽度平稳，没有急跌张口' },
+      { title: '布林位置', pass: true, text: '下半区 · 偏低位置' },
+      { title: '买卖力道', pass: true, text: '近几天走平，下轨托住，买的人开始变多' }
+    ]);
+  const s3 = mk('600900', '长江电力', '电力', 28.15, 'calm', '跌势变慢 · 卖的人少了',
+    '布林线平稳 · 交易变冷清，快跌不动了', 'calm', true, 0.84, '下半区 · 很靠近下轨', [
+      { title: '长期方向', pass: true, text: '近两三年整体慢慢往上走，目前在回调中' },
+      { title: '近期稳当度', pass: true, text: '布林线宽度平稳，没有急跌张口' },
+      { title: '布林位置', pass: true, text: '下半区 · 很靠近下轨' },
+      { title: '买卖力道', pass: true, text: '跌势明显变慢，卖的人变少了' }
+    ]);
+  const s4 = mk('000333', '美的集团', '家电', 71.20, 'calm', '跌势变慢 · 卖的人少了',
+    '布林线平稳 · 交易变冷清，快跌不动了', 'calm', true, 0.72, '下半区 · 偏低位置', [
+      { title: '长期方向', pass: true, text: '近两三年整体慢慢往上走，目前在回调中' },
+      { title: '近期稳当度', pass: true, text: '布林线宽度平稳，没有急跌张口' },
+      { title: '布林位置', pass: true, text: '下半区 · 偏低位置' },
+      { title: '买卖力道', pass: true, text: '跌势明显变慢，卖的人变少了' }
+    ]);
+  const s5 = mk('601668', '中国建筑', '建筑', 5.68, 'calm', '跌势变慢 · 卖的人少了',
+    '布林线平稳 · 最近几天没再往下掉', 'calm', true, 0.65, '下半区 · 偏低位置', [
+      { title: '长期方向', pass: true, text: '近两三年整体慢慢往上走，目前在回调中' },
+      { title: '近期稳当度', pass: true, text: '布林线宽度平稳，没有急跌张口' },
+      { title: '布林位置', pass: true, text: '下半区 · 偏低位置' },
+      { title: '买卖力道', pass: true, text: '最近几天走平，卖的人减少' }
+    ]);
+  const s6 = mk('600030', '中信证券', '证券', 27.90, 'none', '暂不建议买',
+    '卡在布林位置：目前靠近布林上轨，不追高', 'high', false, 0.14, '上半区 · 靠近上轨', [
+      { title: '长期方向', pass: true, text: '近两三年整体慢慢往上走' },
+      { title: '近期稳当度', pass: true, text: '布林线宽度正常' },
+      { title: '布林位置', pass: false, text: '上半区 · 靠近上轨，不追高' },
+      { title: '买卖力道', pass: false, text: '位置偏高，先观望' }
+    ]);
+  const s7 = mk('600519', '贵州茅台', '白酒', 1520.0, 'none', '暂不建议买',
+    '卡在长期方向：近两三年整体偏弱', 'weak', false, 0.62, '下半区 · 偏低位置', [
+      { title: '长期方向', pass: false, text: '近两三年整体重心向下，暂不符合大方向' },
+      { title: '近期稳当度', pass: true, text: '布林线宽度平稳' },
+      { title: '布林位置', pass: true, text: '下半区 · 偏低位置' },
+      { title: '买卖力道', pass: false, text: '长期方向未过，继续观望' }
+    ]);
+
+  return {
+    updated_at: '本地预览示例 · 传上网后每日 15:45 更新',
+    picks: [s1, s2, s3, s4, s5],
+    all_stocks: { '601009': s1, '002415': s2, '600900': s3, '000333': s4, '601668': s5, '600030': s6, '600519': s7 }
+  };
+}
+
+/* ====== 密码锁 ====== */
+function initLock() {
+  if (localStorage.getItem(LOCK_KEY) !== '1') {
+    document.getElementById('lockScreen').classList.remove('hidden');
+  }
+}
+function updateDots() {
+  document.querySelectorAll('#pinDots .pin-dot').forEach((d, idx) => d.classList.toggle('filled', idx < pinBuffer.length));
+}
+function pressKey(num) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += num;
+  document.getElementById('lockErr').textContent = '';
+  updateDots();
+  if (pinBuffer.length === 4) {
+    if (pinBuffer === PASSCODE) {
+      localStorage.setItem(LOCK_KEY, '1');
+      setTimeout(() => document.getElementById('lockScreen').classList.add('hidden'), 120);
+    } else {
+      document.getElementById('lockErr').textContent = '密码不对，再试一次';
+      setTimeout(() => { pinBuffer = ''; updateDots(); }, 360);
+    }
+  }
+}
+function delKey() { pinBuffer = pinBuffer.slice(0, -1); updateDots(); }
+
+/* ====== 导航与工具 ====== */
+function switchTab(tabId, el) {
+  document.querySelectorAll('.nav-pill').forEach(p => p.classList.remove('active'));
+  if (el) el.classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+  if (tabId === 'holdings') renderHoldings();
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+function newsUrl(name) {
+  return 'https://www.baidu.com/s?wd=' + encodeURIComponent(name + ' 最新消息');
+}
+
+/* ====== 极简布林小标尺（左=上轨，中=中线，右=下轨） ====== */
+function renderBollRuler(boll, showExpandHint) {
+  if (!boll) return '';
+  const pos = Math.max(0, Math.min(1, typeof boll.pos === 'number' ? boll.pos : 0.5));
+  const leftPct = (pos * 100).toFixed(1);
+  const dotCls = pos >= 0.5 ? 'boll-dot is-low' : 'boll-dot is-high';
+  const hint = showExpandHint ? '<span class="expand-hint">看K线</span>' : '';
+  return `
+    <div class="boll-line-wrap">
+      <div class="boll-line-top">
+        <div class="boll-ruler" title="左为上轨，中为中线，右为下轨">
+          <div class="boll-track">
+            <span class="boll-tick t-left"></span>
+            <span class="boll-tick t-mid"></span>
+            <span class="boll-tick t-right"></span>
+            <span class="${dotCls}" style="left:${leftPct}%"></span>
+          </div>
+        </div>
+        <span class="boll-zone-text">${boll.zone_text}</span>
+      </div>
+      <div class="boll-nums">
+        <span>上 ${Number(boll.upper).toFixed(2)} · 中 ${Number(boll.mid).toFixed(2)} · 下 ${Number(boll.lower).toFixed(2)}</span>
+        ${hint}
+      </div>
+    </div>
+  `;
+}
+
+/* ====== 交互式可缩放 K 线 + 布林线图（支持近3月/近1年/近3年 + 缩放 + 悬停/点选看数值） ====== */
+function mountChart(containerId, stockObj) {
+  const el = document.getElementById(containerId);
+  if (!el || !stockObj) return;
+  chartStates[containerId] = {
+    stock: stockObj,
+    range: '3m', // '3m' | '1y' | '3y'
+    visibleCount: 60
+  };
+  drawChartWidget(containerId);
+}
+
+function setChartRange(containerId, range) {
+  const st = chartStates[containerId];
+  if (!st) return;
+  st.range = range;
+  if (range === '3m') st.visibleCount = 60;
+  else if (range === '1y') st.visibleCount = st.stock.chart_d && st.stock.chart_d.length > 100 ? 240 : 52;
+  else st.visibleCount = 156;
+  drawChartWidget(containerId);
+}
+
+function zoomChart(containerId, dir) {
+  const st = chartStates[containerId];
+  if (!st) return;
+  const full = getSeriesForState(st);
+  if (!full.length) return;
+  // dir > 0 放大（看更少根、更细），dir < 0 缩小（看更多根、更全）
+  const next = dir > 0
+    ? Math.max(20, Math.round(st.visibleCount * 0.7))
+    : Math.min(full.length, Math.round(st.visibleCount * 1.45));
+  st.visibleCount = next;
+  drawChartWidget(containerId);
+}
+
+function getSeriesForState(st) {
+  const s = st.stock;
+  if (st.range === '3m') return s.chart_d || s.chart || [];
+  if (st.range === '1y') {
+    if (s.chart_d && s.chart_d.length > 100) return s.chart_d;
+    return (s.chart_w || []).slice(-52);
+  }
+  return s.chart_w || s.chart_d || [];
+}
+
+function drawChartWidget(containerId, hoverIdx) {
+  const el = document.getElementById(containerId);
+  const st = chartStates[containerId];
+  if (!el || !st) return;
+
+  const full = getSeriesForState(st);
+  if (!full || full.length < 5) {
+    el.innerHTML = '<div class="empty-box" style="padding:16px">暂无近期K线数据</div>';
+    return;
+  }
+
+  const count = Math.min(full.length, Math.max(15, st.visibleCount));
+  const chart = full.slice(-count);
+  const n = chart.length;
+  const activeIdx = (typeof hoverIdx === 'number' && hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : n - 1;
+  const cur = chart[activeIdx];
+
+  const W = 340, H = 190;
+  const padL = 6, padR = 44, padT = 10, priceH = 118, gap = 10, volH = 34;
+  const plotW = W - padL - padR;
+  const step = plotW / n;
+  const barW = Math.max(1.2, Math.min(6, step * 0.65));
+
+  let minP = Infinity, maxP = -Infinity, maxV = 1;
+  chart.forEach(d => {
+    minP = Math.min(minP, d[3], d[7]);
+    maxP = Math.max(maxP, d[2], d[5]);
+    maxV = Math.max(maxV, d[8] || 1);
+  });
+  const padP = (maxP - minP) * 0.08 || 0.5;
+  minP -= padP;
+  maxP += padP;
+
+  const yP = v => padT + ((maxP - v) / (maxP - minP)) * priceH;
+  const xAt = i => padL + step * (i + 0.5);
+
+  const upperPts = chart.map((d, i) => `${xAt(i).toFixed(1)},${yP(d[5]).toFixed(1)}`);
+  const midPts   = chart.map((d, i) => `${xAt(i).toFixed(1)},${yP(d[6]).toFixed(1)}`);
+  const lowerPts = chart.map((d, i) => `${xAt(i).toFixed(1)},${yP(d[7]).toFixed(1)}`);
+  const bandPoly = upperPts.join(' ') + ' ' + lowerPts.slice().reverse().join(' ');
+
+  let candles = '';
+  let vols = '';
+  const volBaseY = padT + priceH + gap + volH;
+
+  chart.forEach((d, i) => {
+    const [, o, hi, lo, c, , , , vol] = d;
+    const x = xAt(i);
+    const isUp = c >= o;
+    const color = isUp ? '#B85D54' : '#4F7A6B';
+    const yHi = yP(hi), yLo = yP(lo);
+    const yTop = yP(Math.max(o, c)), yBot = yP(Math.min(o, c));
+    const rectH = Math.max(1.1, yBot - yTop);
+
+    candles += `<line x1="${x.toFixed(1)}" y1="${yHi.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yLo.toFixed(1)}" stroke="${color}" stroke-width="${n > 100 ? 0.7 : 1}"/>`;
+    if (barW >= 1.8) {
+      candles += `<rect x="${(x - barW / 2).toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${rectH.toFixed(1)}" fill="${isUp ? '#FFFFFF' : color}" stroke="${color}" stroke-width="0.8"/>`;
+    } else {
+      candles += `<line x1="${x.toFixed(1)}" y1="${yTop.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(yTop + rectH).toFixed(1)}" stroke="${color}" stroke-width="1.4"/>`;
+    }
+
+    const vh = Math.max(1.2, ((vol || 1) / maxV) * volH);
+    vols += `<rect x="${(x - barW / 2).toFixed(1)}" y="${(volBaseY - vh).toFixed(1)}" width="${barW.toFixed(1)}" height="${vh.toFixed(1)}" fill="${isUp ? '#DFB5B0' : '#B7CEC5'}" rx="0.6"/>`;
+  });
+
+  const yLabels = [maxP - padP, (maxP + minP) / 2, minP + padP].map(v => {
+    const yy = yP(v);
+    return `
+      <line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W - padR}" y2="${yy.toFixed(1)}" stroke="#F0EFEA" stroke-width="0.8"/>
+      <text x="${W - padR + 4}" y="${(yy + 3).toFixed(1)}" font-size="9" fill="#A6ABA8">${v.toFixed(2)}</text>
+    `;
+  }).join('');
+
+  const crossX = xAt(activeIdx);
+  const crossY = yP(cur[4]);
+  const crossHtml = typeof hoverIdx === 'number'
+    ? `<line x1="${crossX.toFixed(1)}" y1="${padT}" x2="${crossX.toFixed(1)}" y2="${volBaseY}" stroke="#4F7A6B" stroke-width="0.7" stroke-dasharray="2 2" opacity="0.75"/>
+       <circle cx="${crossX.toFixed(1)}" cy="${crossY.toFixed(1)}" r="2.6" fill="#4F7A6B"/>`
+    : `<line x1="${padL}" y1="${crossY.toFixed(1)}" x2="${W - padR}" y2="${crossY.toFixed(1)}" stroke="#4F7A6B" stroke-width="0.6" stroke-dasharray="2 2" opacity="0.5"/>`;
+
+  const periodTag = st.range === '3y' ? '周线' : (st.range === '1y' && (!st.stock.chart_d || st.stock.chart_d.length <= 100) ? '周线' : '日线');
+
+  el.innerHTML = `
+    <div class="chart-controls">
+      <div class="range-group">
+        <button class="range-btn ${st.range === '3m' ? 'active' : ''}" onclick="setChartRange('${containerId}','3m')">近3月</button>
+        <button class="range-btn ${st.range === '1y' ? 'active' : ''}" onclick="setChartRange('${containerId}','1y')">近1年</button>
+        <button class="range-btn ${st.range === '3y' ? 'active' : ''}" onclick="setChartRange('${containerId}','3y')">近3年</button>
+      </div>
+      <div class="zoom-group">
+        <button class="zoom-btn" onclick="zoomChart('${containerId}', 1)" title="放大">+</button>
+        <button class="zoom-btn" onclick="zoomChart('${containerId}', -1)" title="缩小">−</button>
+      </div>
+    </div>
+    <div class="chart-readout">
+      <span>${cur[0]} (${periodTag}) · 收 ${Number(cur[4]).toFixed(2)}</span>
+      <span>上 ${Number(cur[5]).toFixed(2)} · 中 ${Number(cur[6]).toFixed(2)} · 下 ${Number(cur[7]).toFixed(2)}</span>
+    </div>
+    <div class="chart-svg-box"
+      onmousemove="onChartPointer(event, '${containerId}', ${n})"
+      onmouseleave="drawChartWidget('${containerId}')"
+      ontouchstart="onChartPointer(event, '${containerId}', ${n})"
+      ontouchmove="onChartPointer(event, '${containerId}', ${n})">
+      <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+        ${yLabels}
+        <polygon points="${bandPoly}" fill="#4F7A6B" fill-opacity="0.08"/>
+        <polyline points="${upperPts.join(' ')}" fill="none" stroke="#8CA99E" stroke-width="1.1"/>
+        <polyline points="${midPts.join(' ')}" fill="none" stroke="#B59C7A" stroke-width="1" stroke-dasharray="3 2.5"/>
+        <polyline points="${lowerPts.join(' ')}" fill="none" stroke="#8CA99E" stroke-width="1.1"/>
+        ${candles}
+        ${crossHtml}
+        <line x1="${padL}" y1="${(padT + priceH + gap / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + priceH + gap / 2).toFixed(1)}" stroke="#F0EFEA" stroke-width="0.8"/>
+        ${vols}
+        <text x="${padL}" y="${H - 3}" font-size="9" fill="#A6ABA8">${chart[0][0]}</text>
+        <text x="${(padL + plotW / 2 - 18).toFixed(1)}" y="${H - 3}" font-size="9" fill="#A6ABA8">${chart[Math.floor(n / 2)][0]}</text>
+        <text x="${(W - padR - 36).toFixed(1)}" y="${H - 3}" font-size="9" fill="#A6ABA8">${chart[n - 1][0]}</text>
+        <text x="${W - padR + 4}" y="${(volBaseY - volH / 2 + 3).toFixed(1)}" font-size="8.5" fill="#A6ABA8">成交量</text>
+      </svg>
+    </div>
+  `;
+}
+
+function onChartPointer(evt, containerId, n) {
+  const box = evt.currentTarget;
+  const rect = box.getBoundingClientRect();
+  const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+  const relX = (clientX - rect.left) / rect.width;
+  // 对应 SVG 内 plotW 的范围（约 2% 到 87%）
+  const norm = Math.max(0, Math.min(1, (relX - 0.02) / 0.85));
+  const idx = Math.min(n - 1, Math.max(0, Math.floor(norm * n)));
+  drawChartWidget(containerId, idx);
+}
+
+function renderChecksHtml(checks) {
+  if (!checks || !checks.length) return '';
+  return '<div class="check-list">' + checks.map(c => `
+    <div class="check-item">
+      <div class="check-title">${c.title}</div>
+      <div class="check-text">${c.text}</div>
+      <div class="check-mark ${c.pass ? '' : 'fail'}">${c.pass ? '通过' : '未过'}</div>
+    </div>
+  `).join('') + '</div>';
+}
+
+function toggleDrawer(drawerId, chartId, code, sourceType, hintEl) {
+  const el = document.getElementById(drawerId);
+  if (!el) return;
+  const open = el.classList.toggle('open');
+  if (hintEl) hintEl.textContent = open ? '收起' : '看K线';
+  if (open && !chartStates[chartId]) {
+    const obj = sourceType === 'pick'
+      ? (stockData.picks || []).find(x => x.code === code)
+      : (stockData.all_stocks || {})[code];
+    if (obj) mountChart(chartId, obj);
+  }
+}
+
+/* ====== 加载股票数据 ====== */
+async function loadData() {
+  try {
+    const res = await fetch('./data/stocks.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('fetch failed');
+    stockData = await res.json();
+  } catch (e) {
+    stockData = buildFallbackDemo();
+  }
+  document.getElementById('updateTime').textContent = stockData.updated_at || '';
+  renderPicks();
+  renderHoldings();
+}
+
+/* ====== 板块一：今日精选 ====== */
+function renderPicks() {
+  const box = document.getElementById('picksContainer');
+  const picks = (stockData && stockData.picks) || [];
+  if (!picks.length) {
+    box.innerHTML = '<div class="empty-box">今天行情波动较大，暂时没有完全合标准的股票。<br>安心歇着就好，不急着买。</div>';
+    return;
+  }
+  box.innerHTML = picks.map((s, idx) => {
+    const badgeClass = s.signal === 'warmup' ? 'status-badge' : 'status-badge soft';
+    const drawerId = 'pick-drawer-' + idx;
+    const chartId = 'pick-chart-' + idx;
+    return `
+      <div class="stock-row">
+        <div class="stock-main" onclick="toggleDrawer('${drawerId}', '${chartId}', '${s.code}', 'pick', this.querySelector('.expand-hint'))">
+          <div class="row-top">
+            <div class="stock-left">
+              <span class="stock-name">${s.name}</span>
+              <span class="stock-meta">${s.code} · (1手约 ${Math.round(s.lot_cost)}元)</span>
+            </div>
+            <div class="stock-price">${Number(s.price).toFixed(2)}</div>
+          </div>
+          <div class="row-mid">
+            <span class="${badgeClass}">${s.signal_label}</span>
+            <div class="row-actions" onclick="event.stopPropagation()">
+              <a class="mini-btn" href="${newsUrl(s.name)}" target="_blank" rel="noopener">搜新闻</a>
+              <button class="mini-btn" onclick="quickAddHolding('${s.code}', ${s.price})">记入持仓</button>
+            </div>
+          </div>
+          ${renderBollRuler(s.boll, true)}
+        </div>
+        <div class="stock-drawer" id="${drawerId}">
+          <div id="${chartId}"></div>
+          ${renderChecksHtml(s.checks)}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ====== 板块二：我的持仓 ====== */
+function getHoldings() {
+  try { return JSON.parse(localStorage.getItem(HOLDINGS_KEY) || '[]'); } catch (e) { return []; }
+}
+function setHoldings(list) { localStorage.setItem(HOLDINGS_KEY, JSON.stringify(list)); }
+function toggleAddForm(forceState) {
+  const card = document.getElementById('addFormCard');
+  card.classList.toggle('hidden', typeof forceState === 'boolean' ? !forceState : undefined);
+}
+function quickAddHolding(code, price) {
+  document.getElementById('inpCode').value = code;
+  document.getElementById('inpCost').value = Number(price).toFixed(2);
+  document.getElementById('inpShares').value = '100';
+  switchTab('holdings', document.querySelectorAll('.nav-pill')[1]);
+  toggleAddForm(true);
+}
+function saveHolding() {
+  const code = document.getElementById('inpCode').value.trim();
+  const cost = parseFloat(document.getElementById('inpCost').value);
+  const shares = parseInt(document.getElementById('inpShares').value, 10) || 100;
+  if (!/^\d{6}$/.test(code) || !(cost > 0)) {
+    showToast('请填好6位代码和买入价');
+    return;
+  }
+  const list = getHoldings();
+  const idx = list.findIndex(item => item.code === code);
+  const entry = { code, cost, shares, added_at: new Date().toISOString().slice(0, 10) };
+  if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+  setHoldings(list);
+  document.getElementById('inpCode').value = '';
+  document.getElementById('inpCost').value = '';
+  document.getElementById('inpShares').value = '';
+  toggleAddForm(false);
+  renderHoldings();
+  showToast('已记入本机');
+}
+function removeHolding(code) {
+  setHoldings(getHoldings().filter(item => item.code !== code));
+  renderHoldings();
+  showToast('已移除');
+}
+function getCalmTip(pct, info) {
+  if (info && info.near_ceiling && pct > 5) return '涨到布林上轨附近了，可考虑卖一点落袋，不动也行';
+  if (pct <= -10) return '比买入价便宜了 ' + Math.abs(pct).toFixed(1) + '%，不动、补仓或止损全凭你意';
+  if (pct >= 15) return '已经涨了不少，按自己节奏拿住或落袋都行';
+  if (pct > 0) return '目前小有盈利，稳稳拿着就好';
+  return '正常小幅波动，放着不管就行';
+}
+
+function renderHoldings() {
+  const list = getHoldings();
+  const box = document.getElementById('holdingsContainer');
+  const sumEl = document.getElementById('holdingSummary');
+  const all = (stockData && stockData.all_stocks) || {};
+
+  if (!list.length) {
+    sumEl.textContent = '共 0 只';
+    box.innerHTML = '<div class="empty-box">还没有记录持仓。<br>所有记录只保存在你这台手机里，不会上传。</div>';
+    return;
+  }
+
+  let totalCost = 0, totalNow = 0;
+  box.innerHTML = list.map((item, idx) => {
+    const info = all[item.code];
+    const name = info ? info.name : item.code;
+    const nowPrice = info ? Number(info.price) : item.cost;
+    const costAmt = item.cost * item.shares;
+    const nowAmt = nowPrice * item.shares;
+    totalCost += costAmt;
+    totalNow += nowAmt;
+
+    const diffAmt = nowAmt - costAmt;
+    const pct = ((nowPrice - item.cost) / item.cost) * 100;
+    const sign = diffAmt >= 0 ? '+' : '';
+    const pnlClass = diffAmt >= 0 ? 'pnl-up' : 'pnl-down';
+    const tip = info ? getCalmTip(pct, info) : '不在沪深300名单内，暂未同步最新价';
+    const drawerId = 'hold-drawer-' + idx;
+    const chartId = 'hold-chart-' + idx;
+    delete chartStates[chartId];
+
+    return `
+      <div class="stock-row">
+        <div class="stock-main" onclick="toggleDrawer('${drawerId}', '${chartId}', '${item.code}', 'all', this.querySelector('.expand-hint'))">
+          <div class="row-top">
+            <div class="stock-left">
+              <span class="stock-name">${name}</span>
+              <span class="stock-meta">${item.code} · ${item.shares}股 · 成本 ${item.cost.toFixed(2)}</span>
+            </div>
+            <div class="stock-price ${pnlClass}">${sign}${pct.toFixed(1)}%</div>
+          </div>
+          <div class="row-mid">
+            <span class="stock-meta">现价 ${nowPrice.toFixed(2)} · 盈亏 ${sign}${diffAmt.toFixed(0)}元</span>
+            <div class="row-actions" onclick="event.stopPropagation()">
+              <a class="mini-btn" href="${newsUrl(name)}" target="_blank" rel="noopener">搜新闻</a>
+              <button class="mini-btn" onclick="removeHolding('${item.code}')">删</button>
+            </div>
+          </div>
+          ${info && info.boll ? renderBollRuler(info.boll, true) : ''}
+          <div class="row-desc">${tip}</div>
+        </div>
+        ${info ? `<div class="stock-drawer" id="${drawerId}"><div id="${chartId}"></div>${renderChecksHtml(info.checks)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  const totalDiff = totalNow - totalCost;
+  const totalPct = totalCost > 0 ? (totalDiff / totalCost) * 100 : 0;
+  const sign = totalDiff >= 0 ? '+' : '';
+  sumEl.textContent = `共 ${list.length} 只 · 合计 ${sign}${totalDiff.toFixed(0)}元 (${sign}${totalPct.toFixed(1)}%)`;
+}
+
+function exportHoldings() {
+  const blob = new Blob([JSON.stringify(getHoldings(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'holdings-backup.json';
+  a.click();
+  showToast('已导出备份文件');
+}
+function importHoldings(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!Array.isArray(parsed)) throw new Error('bad');
+      setHoldings(parsed);
+      renderHoldings();
+      showToast('已恢复持仓记录');
+    } catch (e) {
+      showToast('备份文件格式不对');
+    }
+  };
+  reader.readAsText(file);
+  evt.target.value = '';
+}
+
+/* ====== 板块三：300 体检 ====== */
+function onSearchInput() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const listEl = document.getElementById('searchMatches');
+  const all = (stockData && stockData.all_stocks) || {};
+  if (!q) {
+    listEl.style.display = 'none';
+    listEl.innerHTML = '';
+    return;
+  }
+  const matches = Object.values(all)
+    .filter(s => s.code.includes(q) || s.name.toLowerCase().includes(q))
+    .slice(0, 8);
+
+  if (!matches.length) {
+    listEl.style.display = 'block';
+    listEl.innerHTML = '<div class="search-item"><span class="stock-meta">沪深300里没找到这只股票</span></div>';
+    return;
+  }
+
+  listEl.style.display = 'block';
+  listEl.innerHTML = matches.map(s => `
+    <div class="search-item" onclick="showCheckDetail('${s.code}')">
+      <span>${s.name} <span class="stock-meta">${s.code}</span></span>
+      <span class="stock-meta">${Number(s.price).toFixed(2)} · 1手约 ${Math.round(s.lot_cost)}元</span>
+    </div>
+  `).join('');
+
+  if (matches.length === 1 && (matches[0].code === q || matches[0].name.toLowerCase() === q)) {
+    showCheckDetail(matches[0].code);
+  }
+}
+
+function showCheckDetail(code) {
+  const all = (stockData && stockData.all_stocks) || {};
+  const s = all[code];
+  if (!s) return;
+  document.getElementById('searchMatches').style.display = 'none';
+  document.getElementById('searchInput').value = s.name + ' ' + s.code;
+
+  const badgeClass = s.qualified
+    ? (s.signal === 'warmup' ? 'status-badge' : 'status-badge soft')
+    : 'status-badge muted';
+
+  const chartId = 'check-chart-main';
+  delete chartStates[chartId];
+
+  document.getElementById('checkResult').innerHTML = `
+    <div class="card">
+      <div class="stock-main" style="cursor:default">
+        <div class="row-top">
+          <div class="stock-left">
+            <span class="stock-name">${s.name}</span>
+            <span class="stock-meta">${s.code} · (1手约 ${Math.round(s.lot_cost)}元)</span>
+          </div>
+          <div class="stock-price">${Number(s.price).toFixed(2)}</div>
+        </div>
+        <div class="row-mid">
+          <span class="${badgeClass}">${s.signal_label}</span>
+          <div class="row-actions">
+            <a class="mini-btn" href="${newsUrl(s.name)}" target="_blank" rel="noopener">搜新闻</a>
+            <button class="mini-btn" onclick="quickAddHolding('${s.code}', ${s.price})">记入持仓</button>
+          </div>
+        </div>
+        ${renderBollRuler(s.boll, false)}
+        <div class="row-desc">${s.verdict}</div>
+      </div>
+      <div class="stock-drawer open">
+        <div id="${chartId}"></div>
+        ${renderChecksHtml(s.checks)}
+      </div>
+    </div>
+  `;
+  mountChart(chartId, s);
+}
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+initLock();
+loadData();
+</script>
+</body>
+</html>
