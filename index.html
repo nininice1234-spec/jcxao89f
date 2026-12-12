@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>稳健观察</title>
-<link rel="manifest" href="./manifest.json">
-<link rel="icon" href="./icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="manifest" href="./manifest.json?v=2">
+<link rel="icon" href="./icon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg?v=2">
 <style>
   :root {
     --bg: #F6F5F0;
@@ -601,7 +601,11 @@
 <script>
 const PASSCODE = '6742';
 const LOCK_KEY = 'wjgc_unlocked_v2';
-const HOLDINGS_KEY = 'wjgc_holdings_v1';
+const HOLDINGS_KEY = 'wjgc_holdings_v2';
+const DEFAULT_HOLDINGS = [
+  { code: '601009', cost: 11.289, shares: 100, added_at: '2026-12-12' },
+  { code: '601398', cost: 7.679, shares: 100, added_at: '2026-12-12' }
+];
 
 let stockData = null;
 let pinBuffer = '';
@@ -1053,7 +1057,13 @@ function renderPicks() {
 
 /* ====== 板块二：我的持仓 ====== */
 function getHoldings() {
-  try { return JSON.parse(localStorage.getItem(HOLDINGS_KEY) || '[]'); } catch (e) { return []; }
+  try {
+    const raw = localStorage.getItem(HOLDINGS_KEY);
+    if (raw === null) return DEFAULT_HOLDINGS.slice();
+    return JSON.parse(raw);
+  } catch (e) {
+    return DEFAULT_HOLDINGS.slice();
+  }
 }
 function setHoldings(list) { localStorage.setItem(HOLDINGS_KEY, JSON.stringify(list)); }
 function toggleAddForm(forceState) {
