@@ -1,0 +1,220 @@
+{
+  "updated_at": "演示数据 · 上传后每日 15:45 自动更新",
+  "trade_date": "演示",
+  "total_scanned": 300,
+  "picks": [
+    {
+      "code": "601009",
+      "name": "南京银行",
+      "industry": "银行",
+      "price": 10.42,
+      "lot_cost": 1042,
+      "signal": "warmup",
+      "signal_label": "大概率回暖了",
+      "summary": "近期稳当 · 比平时便宜 2.4% · 跌势停了，买的人变多",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 2.4%" },
+        { "title": "买卖力道", "pass": true, "text": "近几天不再往下掉，买的人开始变多" }
+      ]
+    },
+    {
+      "code": "002415",
+      "name": "海康威视",
+      "industry": "电子",
+      "price": 32.6,
+      "lot_cost": 3260,
+      "signal": "warmup",
+      "signal_label": "大概率回暖了",
+      "summary": "近期稳当 · 比平时便宜 2.7% · 跌势停了，买的人变多",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 2.7%" },
+        { "title": "买卖力道", "pass": true, "text": "近几天不再往下掉，买的人开始变多" }
+      ]
+    },
+    {
+      "code": "600900",
+      "name": "长江电力",
+      "industry": "电力",
+      "price": 28.15,
+      "lot_cost": 2815,
+      "signal": "calm",
+      "signal_label": "跌势变慢 · 卖的人少了",
+      "summary": "近期稳当 · 比平时便宜 3.1% · 交易冷清，快跌不动了",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 3.1%" },
+        { "title": "买卖力道", "pass": true, "text": "这周跌得比上周少，卖的人明显变少" }
+      ]
+    },
+    {
+      "code": "000333",
+      "name": "美的集团",
+      "industry": "家电",
+      "price": 71.2,
+      "lot_cost": 7120,
+      "signal": "calm",
+      "signal_label": "跌势变慢 · 卖的人少了",
+      "summary": "近期稳当 · 比平时便宜 3.5% · 这周跌得比上周少",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 3.5%" },
+        { "title": "买卖力道", "pass": true, "text": "跌势已经放缓，交易偏冷清" }
+      ]
+    },
+    {
+      "code": "601668",
+      "name": "中国建筑",
+      "industry": "建筑",
+      "price": 5.68,
+      "lot_cost": 568,
+      "signal": "calm",
+      "signal_label": "跌势变慢 · 卖的人少了",
+      "summary": "近期稳当 · 比平时便宜 1.9% · 最近几天没再往下掉",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 1.9%" },
+        { "title": "买卖力道", "pass": true, "text": "最近几天走平，卖压减小" }
+      ]
+    }
+  ],
+  "all_stocks": {
+    "601009": {
+      "code": "601009",
+      "name": "南京银行",
+      "industry": "银行",
+      "price": 10.42,
+      "lot_cost": 1042,
+      "qualified": true,
+      "signal": "warmup",
+      "signal_label": "大概率回暖了",
+      "verdict": "四项全过，有回暖迹象",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 2.4%" },
+        { "title": "买卖力道", "pass": true, "text": "近几天不再往下掉，买的人开始变多" }
+      ]
+    },
+    "002415": {
+      "code": "002415",
+      "name": "海康威视",
+      "industry": "电子",
+      "price": 32.6,
+      "lot_cost": 3260,
+      "qualified": true,
+      "signal": "warmup",
+      "signal_label": "大概率回暖了",
+      "verdict": "四项全过，有回暖迹象",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 2.7%" },
+        { "title": "买卖力道", "pass": true, "text": "近几天不再往下掉，买的人开始变多" }
+      ]
+    },
+    "600900": {
+      "code": "600900",
+      "name": "长江电力",
+      "industry": "电力",
+      "price": 28.15,
+      "lot_cost": 2815,
+      "qualified": true,
+      "signal": "calm",
+      "signal_label": "跌势变慢 · 卖的人少了",
+      "verdict": "符合稳健回调条件，可放入观察",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 3.1%" },
+        { "title": "买卖力道", "pass": true, "text": "这周跌得比上周少，卖的人明显变少" }
+      ]
+    },
+    "000333": {
+      "code": "000333",
+      "name": "美的集团",
+      "industry": "家电",
+      "price": 71.2,
+      "lot_cost": 7120,
+      "qualified": true,
+      "signal": "calm",
+      "signal_label": "跌势变慢 · 卖的人少了",
+      "verdict": "符合稳健回调条件，可放入观察",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 3.5%" },
+        { "title": "买卖力道", "pass": true, "text": "跌势已经放缓，交易偏冷清" }
+      ]
+    },
+    "601668": {
+      "code": "601668",
+      "name": "中国建筑",
+      "industry": "建筑",
+      "price": 5.68,
+      "lot_cost": 568,
+      "qualified": true,
+      "signal": "calm",
+      "signal_label": "跌势变慢 · 卖的人少了",
+      "verdict": "符合稳健回调条件，可放入观察",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走，目前在回调中" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳，没有急跌乱晃" },
+        { "title": "当前价格", "pass": true, "text": "处于偏低安全区，比近20天平均价便宜 1.9%" },
+        { "title": "买卖力道", "pass": true, "text": "最近几天走平，卖压减小" }
+      ]
+    },
+    "600030": {
+      "code": "600030",
+      "name": "中信证券",
+      "industry": "证券",
+      "price": 27.9,
+      "lot_cost": 2790,
+      "qualified": false,
+      "signal": "none",
+      "signal_label": "暂不建议买",
+      "verdict": "卡在当前价格：目前偏贵，不追高",
+      "near_ceiling": true,
+      "checks": [
+        { "title": "长期方向", "pass": true, "text": "近两三年整体慢慢往上走" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动在正常范围内" },
+        { "title": "当前价格", "pass": false, "text": "比近20天平均价高 4.2%，已接近近期高位，不追高" },
+        { "title": "买卖力道", "pass": false, "text": "价格偏高，先观望" }
+      ]
+    },
+    "600519": {
+      "code": "600519",
+      "name": "贵州茅台",
+      "industry": "白酒",
+      "price": 1520.0,
+      "lot_cost": 152000,
+      "qualified": false,
+      "signal": "none",
+      "signal_label": "暂不建议买",
+      "verdict": "卡在长期方向：近两三年整体偏弱",
+      "near_ceiling": false,
+      "checks": [
+        { "title": "长期方向", "pass": false, "text": "近两三年整体重心向下，暂不符合大方向" },
+        { "title": "近期稳当度", "pass": true, "text": "近期波动平稳" },
+        { "title": "当前价格", "pass": true, "text": "略低于近20天平均价" },
+        { "title": "买卖力道", "pass": false, "text": "长期方向未过，继续观望" }
+      ]
+    }
+  }
+}
