@@ -1,11 +1,17 @@
+import concurrent.futures
 import json
 import os
+import socket
 import time
 from datetime import datetime, timedelta, timezone
 
 import baostock as bs
 import numpy as np
 import pandas as pd
+import requests
+
+# 防止任何底层网络调用死等
+socket.setdefaulttimeout(15)
 
 # ==========================================================
 # 可微调参数（以后觉得筛出的股票太少或太多，只改这里即可）
@@ -26,71 +32,91 @@ OUTPUT_PATH = os.path.join(
     "stocks.json",
 )
 
-
-def to_float(val, default=np.nan):
-    try:
-        if val is None or val == "":
-            return default
-        return float(val)
-    except Exception:
-        return default
-
-
-def fetch_industry_map():
-    rs = bs.query_stock_industry()
-    mapping = {}
-    while rs.error_code == "0" and rs.next():
-        row = rs.get_row_data()
-        if len(row) >= 4:
-            code = row[1]
-            ind = row[3].strip() if row[3] else ""
-            if ind:
-                clean = "".join(ch for ch in ind if not ch.isascii())
-                mapping[code] = clean[:4] if clean else ind[:4]
-    return mapping
+SESSION = requests.Session()
+SESSION.headers.update({
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+})
 
 
 def fetch_hs300_list():
-    rs = bs.query_hs300_stocks()
-    stocks = []
-    while rs.error_code == "0" and rs.next():
-        row = rs.get_row_data()
-        if len(row) >= 3:
-            stocks.append((row[1], row[2]))
-    return stocks
+    """优先从中证指数公开接口拉取沪深300成分股，失败则回退 baostock"""
+    try:
+        url = "https://csi-web-dev.oss-cn-shanghai-finance-1-pub.aliyuncs.com/static/html/csindex/public/uploads/file/autofile/closeweight/000300closeweight.xls"
+        resp = SESSION.get(url, timeout=15)
+        if resp.status_code == 200 and len(resp.content) > 5000:
+            df = pd.read_excel(resp.content)
+            code_col = [c for c in df.columns if "成分券代码" in str(c) or "Code" in str(c)][0]
+            name_col = [c for c in df.columns if "成分券名称" in str(c) or "Name" in str(c)][0]
+            stocks = []
+            for _, row in df.iterrows():
+                code = str(row[code_col]).strip().zfill(6)
+                name = str(row[name_col]).strip()
+                prefix = "sh" if code.startswith(("6", "9")) else "sz"
+                stocks.append((f"{prefix}{code}", code, name))
+            if len(stocks) >= 250:
+                print(f"Fetched HS300 from CSIndex: {len(stocks)}")
+                return stocks
+    except Exception as e:
+        print(f"CSIndex fallback: {e}")
+
+    # 备用：baostock 只拉名单（1秒完成）
+    lg = bs.login()
+    try:
+        rs = bs.query_hs300_stocks()
+        stocks = []
+        while rs.error_code == "0" and rs.next():
+            row = rs.get_row_data()
+            if len(row) >= 3:
+                bs_code = row[1]  # sh.600000
+                code = bs_code.split(".")[-1]
+                prefix = bs_code.split(".")[0]
+                stocks.append((f"{prefix}{code}", code, row[2]))
+        print(f"Fetched HS300 from baostock: {len(stocks)}")
+        return stocks
+    finally:
+        bs.logout()
 
 
-def fetch_kline(bs_code, start_date, end_date):
-    fields = "date,open,high,low,close,volume,peTTM,isST"
+def fetch_kline_tencent(symbol, days=720):
+    """通过腾讯财经免费公开前复权日线接口拉取近3年数据（全球CDN极快）"""
+    url = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={symbol},day,,,{days},qfq"
     for attempt in range(3):
-        rs = bs.query_history_k_data_plus(
-            bs_code,
-            fields,
-            start_date=start_date,
-            end_date=end_date,
-            frequency="d",
-            adjustflag="2",
-        )
-        if rs.error_code == "0":
-            rows = []
-            while rs.next():
-                rows.append(rs.get_row_data())
-            if rows:
-                return pd.DataFrame(rows, columns=rs.fields)
-        time.sleep(0.4 * (attempt + 1))
+        try:
+            r = SESSION.get(url, timeout=10)
+            if r.status_code != 200:
+                time.sleep(0.3 * (attempt + 1))
+                continue
+            j = r.json()
+            node = j.get("data", {}).get(symbol, {})
+            rows = node.get("qfqday") or node.get("day")
+            if not rows or len(rows) < 60:
+                return None
+            # 行格式: [date, open, close, high, low, volume, ...]
+            parsed = []
+            for row in rows:
+                if len(row) < 6:
+                    continue
+                parsed.append((
+                    str(row[0]),
+                    float(row[1]),
+                    float(row[3]),
+                    float(row[4]),
+                    float(row[2]),
+                    float(row[5]),
+                ))
+            df = pd.DataFrame(parsed, columns=["date", "open", "high", "low", "close", "volume"])
+            df = df[df["volume"] > 0].drop_duplicates(subset=["date"]).reset_index(drop=True)
+            return df
+        except Exception:
+            time.sleep(0.3 * (attempt + 1))
     return None
 
 
 def calc_boll_pos(price, lower, mid, upper):
-    """
-    计算当前价格在布林线中的位置：
-    ratio: 0.0 = 正好在最左侧上轨(最高点)，0.5 = 中轨，1.0 = 正好在最右侧下轨(最低点)
-    （与用户直觉一致：左=上轨，中=中线，右=下轨，越靠右越便宜）
-    """
+    """0.0 = 最左上轨，0.5 = 中线，1.0 = 最右下轨（越靠右越便宜）"""
     span = upper - lower
     if span <= 0:
         return 0.5, "中线附近"
-    # 距上轨的比例：0=上轨(左)，1=下轨(右)
     pos_right = (upper - price) / span
     clamped = max(0.0, min(1.0, pos_right))
     if pos_right > 1.0:
@@ -110,7 +136,7 @@ def calc_boll_pos(price, lower, mid, upper):
     return round(clamped, 3), zone
 
 
-def build_series_from_df(df_in, max_rows, date_slice=2):
+def build_series_from_df(df_in, max_rows):
     df = df_in.copy()
     ma20 = df["close"].rolling(20).mean()
     std20 = df["close"].rolling(20).std()
@@ -127,9 +153,8 @@ def build_series_from_df(df_in, max_rows, date_slice=2):
         u, m, l_val = u_sub[i], m_sub[i], l_sub[i]
         if np.isnan(u) or np.isnan(m) or np.isnan(l_val):
             continue
-        dt_str = str(row["date"])[date_slice:]  # YY-MM-DD
         series.append([
-            dt_str,
+            str(row["date"])[2:],
             round(float(row["open"]), 2),
             round(float(row["high"]), 2),
             round(float(row["low"]), 2),
@@ -137,7 +162,7 @@ def build_series_from_df(df_in, max_rows, date_slice=2):
             round(float(u), 2),
             round(float(m), 2),
             round(float(l_val), 2),
-            int(round(float(row["volume"]) / 100.0)),
+            int(round(float(row["volume"]))),
         ])
     return series
 
@@ -157,24 +182,16 @@ def resample_weekly(df):
     return agg.reset_index(drop=True)
 
 
-def analyze_stock(code_6, name, industry, df):
-    df = df.copy()
-    for col in ["open", "high", "low", "close", "volume", "peTTM"]:
-        df[col] = df[col].apply(to_float)
-    df = df.dropna(subset=["close", "volume"])
-    df = df[df["volume"] > 0].reset_index(drop=True)
-
-    if len(df) < 120:
+def analyze_stock(code_6, name, df):
+    if df is None or len(df) < 120:
         return None
 
     latest = df.iloc[-1]
     prev = df.iloc[-2]
     price = float(latest["close"])
     lot_cost = round(price * 100, 2)
-    is_st = str(latest.get("isST", "0")) == "1"
-    pe_ttm = float(latest["peTTM"]) if not np.isnan(latest["peTTM"]) else 10.0
+    is_st = ("ST" in name.upper()) or ("退" in name)
 
-    # 布林线计算（20日）
     ma20_series = df["close"].rolling(20).mean()
     std20_series = df["close"].rolling(20).std()
     upper_series = ma20_series + 2 * std20_series
@@ -193,20 +210,19 @@ def analyze_stock(code_6, name, industry, df):
         "upper": round(upper, 2),
         "mid": round(ma20, 2),
         "lower": round(lower, 2),
-        "pos": pos_right,       # 0=最左上轨，0.5=中线，1=最右下轨
+        "pos": pos_right,
         "zone_text": zone_text,
     }
 
     weekly_df = resample_weekly(df)
-    chart_d_short = build_series_from_df(df, 65)      # 近3个月日线
-    chart_w_long = build_series_from_df(weekly_df, 156)  # 近3年周线
+    chart_d_short = build_series_from_df(df, 65)
+    chart_w_long = build_series_from_df(weekly_df, 156)
 
-    if is_st or pe_ttm <= 0:
-        reason = "属于风险警示股，不碰" if is_st else "近一年公司处于亏损，不碰"
+    if is_st:
+        reason = "属于风险警示股，不碰"
         return {
             "code": code_6,
             "name": name,
-            "industry": industry,
             "price": round(price, 2),
             "lot_cost": lot_cost,
             "qualified": False,
@@ -346,15 +362,14 @@ def analyze_stock(code_6, name, industry, df):
     score = 0.0
     if qualified:
         score += 100.0 if is_warmup else 60.0
-        score += pos_right * 30.0  # 越靠右(越接近下轨)分越高
+        score += pos_right * 30.0
         score += max(0.0, (PARAMS["MAX_BANDWIDTH"] - bw_now) * 80.0)
 
-    chart_d_full = build_series_from_df(df, 250) if qualified else chart_d_short
+    chart_d_full = build_series_from_df(df, 240) if qualified else chart_d_short
 
     return {
         "code": code_6,
         "name": name,
-        "industry": industry,
         "price": round(price, 2),
         "lot_cost": lot_cost,
         "qualified": qualified,
@@ -377,72 +392,60 @@ def analyze_stock(code_6, name, industry, df):
     }
 
 
+def process_one(item):
+    symbol, code_6, name = item
+    df = fetch_kline_tencent(symbol, days=720)
+    return analyze_stock(code_6, name, df)
+
+
 def main():
-    lg = bs.login()
-    if lg.error_code != "0":
-        raise RuntimeError(f"baostock login failed: {lg.error_msg}")
+    t0 = time.time()
+    tz_bj = timezone(timedelta(hours=8))
+    now_bj = datetime.now(tz_bj)
 
-    try:
-        tz_bj = timezone(timedelta(hours=8))
-        now_bj = datetime.now(tz_bj)
-        end_date = now_bj.strftime("%Y-%m-%d")
-        start_date = (now_bj - timedelta(days=1150)).strftime("%Y-%m-%d")
+    hs300 = fetch_hs300_list()
+    if len(hs300) < 200:
+        raise RuntimeError(f"HS300 list too short: {len(hs300)}")
 
-        industry_map = fetch_industry_map()
-        hs300 = fetch_hs300_list()
-        print(f"Fetched HS300 list: {len(hs300)} stocks")
+    all_stocks = {}
+    qualified_list = []
 
-        all_stocks = {}
-        qualified_list = []
-
-        for idx, (bs_code, name) in enumerate(hs300, 1):
-            code_6 = bs_code.split(".")[-1]
-            ind = industry_map.get(bs_code, "龙头")
-            df = fetch_kline(bs_code, start_date, end_date)
-            if df is None or df.empty:
-                continue
-            res = analyze_stock(code_6, name, ind, df)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+        for res in pool.map(process_one, hs300):
             if res is None:
                 continue
-
             stock_entry = {
                 k: v for k, v in res.items() if k not in ("score", "chart_d_full")
             }
-            all_stocks[code_6] = stock_entry
-
+            all_stocks[res["code"]] = stock_entry
             if res["qualified"]:
                 qualified_list.append(res)
 
-            if idx % 50 == 0:
-                print(f"Processed {idx}/{len(hs300)}...")
+    if len(all_stocks) < 150:
+        raise RuntimeError(f"Too few stocks fetched ({len(all_stocks)}), aborting.")
 
-        if len(all_stocks) < 150:
-            raise RuntimeError(f"Too few stocks fetched ({len(all_stocks)}), aborting overwrite.")
-
-        qualified_list.sort(key=lambda x: x["score"], reverse=True)
-        picks = []
-        for item in qualified_list[: PARAMS["MAX_PICKS"]]:
-            entry = {
-                k: v for k, v in item.items() if k not in ("score", "chart_d", "chart_d_full")
-            }
-            entry["chart_d"] = item["chart_d_full"]  # 精选池带完整近1年日线+近3年周线
-            picks.append(entry)
-
-        output = {
-            "updated_at": now_bj.strftime("%m-%d %H:%M 更新"),
-            "trade_date": end_date,
-            "total_scanned": len(all_stocks),
-            "picks": picks,
-            "all_stocks": all_stocks,
+    qualified_list.sort(key=lambda x: x["score"], reverse=True)
+    picks = []
+    for item in qualified_list[: PARAMS["MAX_PICKS"]]:
+        entry = {
+            k: v for k, v in item.items() if k not in ("score", "chart_d", "chart_d_full")
         }
+        entry["chart_d"] = item["chart_d_full"]
+        picks.append(entry)
 
-        os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-        with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
-            json.dump(output, f, ensure_ascii=False, separators=(",", ":"))
+    output = {
+        "updated_at": now_bj.strftime("%m-%d %H:%M 更新"),
+        "trade_date": now_bj.strftime("%Y-%m-%d"),
+        "total_scanned": len(all_stocks),
+        "picks": picks,
+        "all_stocks": all_stocks,
+    }
 
-        print(f"Done! Scanned {len(all_stocks)} stocks, picked {len(picks)} stocks.")
-    finally:
-        bs.logout()
+    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
+    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
+        json.dump(output, f, ensure_ascii=False, separators=(",", ":"))
+
+    print(f"Done in {time.time() - t0:.1f}s! Scanned {len(all_stocks)} stocks, picked {len(picks)} stocks.")
 
 
 if __name__ == "__main__":
